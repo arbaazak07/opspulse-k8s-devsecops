@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpsPulse</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header h1 {
+      font-size: 2.4rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #58a6ff;
+    }
+
+    header p {
+      margin-top: 8px;
+      color: #8b949e;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 28px 32px;
+      width: 100%;
+      max-width: 560px;
+      margin-bottom: 24px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #8b949e;
+      margin-bottom: 16px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #3fb950;
+      flex-shrink: 0;
+      box-shadow: 0 0 6px #3fb950;
+    }
+
+    .dot.error { background: #f85149; box-shadow: 0 0 6px #f85149; }
+
+    .label { color: #8b949e; font-size: 0.85rem; min-width: 90px; }
+    .value { color: #e6edf3; font-size: 0.9rem; word-break: break-all; }
+
+    .btn-row {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      flex: 1;
+      min-width: 180px;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.97); }
+
+    .btn-traffic {
+      background: #238636;
+      color: #fff;
+    }
+
+    .btn-traffic:hover { opacity: 0.85; }
+
+    .btn-error {
+      background: #da3633;
+      color: #fff;
+    }
+
+    .btn-error:hover { opacity: 0.85; }
+
+    .counter-row {
+      display: flex;
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .counter-box {
+      flex: 1;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 12px 16px;
+      text-align: center;
+    }
+
+    .counter-box .num {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #58a6ff;
+    }
+
+    .counter-box .num.red { color: #f85149; }
+
+    .counter-box .lbl {
+      font-size: 0.75rem;
+      color: #8b949e;
+      margin-top: 4px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 0.85rem;
+      color: #e6edf3;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>⚡ OpsPulse</h1>
+    <p>DevSecOps &amp; Observability Dashboard</p>
+  </header>
+
+  <div class="card">
+    <h2>Service Status</h2>
+    <div class="status-row">
+      <div class="dot" id="statusDot"></div>
+      <span class="label">Status</span>
+      <span class="value" id="statusVal">—</span>
+    </div>
+    <div class="status-row">
+      <span class="label" style="margin-left:20px">Hostname</span>
+      <span class="value" id="hostnameVal">—</span>
+    </div>
+    <div class="status-row">
+      <span class="label" style="margin-left:20px">Timestamp</span>
+      <span class="value" id="timestampVal">—</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Simulate Load</h2>
+    <div class="btn-row">
+      <button class="btn-traffic" onclick="simulate('traffic')">✅ Simulate Traffic (200)</button>
+      <button class="btn-error" onclick="simulate('error')">❌ Simulate Error (500)</button>
+    </div>
+    <div class="counter-row">
+      <div class="counter-box">
+        <div class="num" id="trafficCount">0</div>
+        <div class="lbl">Traffic Hits</div>
+      </div>
+      <div class="counter-box">
+        <div class="num red" id="errorCount">0</div>
+        <div class="lbl">Error Hits</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let trafficCount = 0;
+    let errorCount = 0;
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        document.getElementById('statusVal').textContent = data.status;
+        document.getElementById('hostnameVal').textContent = data.hostname;
+        document.getElementById('timestampVal').textContent = new Date(data.timestamp).toLocaleString();
+        document.getElementById('statusDot').className = 'dot';
+      } catch {
+        document.getElementById('statusVal').textContent = 'UNREACHABLE';
+        document.getElementById('statusDot').className = 'dot error';
+      }
+    }
+
+    async function simulate(type) {
+      try {
+        const res = await fetch(`/api/simulate/${type}`, { method: 'POST' });
+        if (type === 'traffic') {
+          trafficCount++;
+          document.getElementById('trafficCount').textContent = trafficCount;
+          showToast('Traffic request sent — counter incremented ✅');
+        } else {
+          errorCount++;
+          document.getElementById('errorCount').textContent = errorCount;
+          showToast('Error request sent — counter incremented ❌');
+        }
+      } catch {
+        showToast('Request failed — is the service running?');
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    fetchStatus();
+    setInterval(fetchStatus, 10000);
+  </script>
+</body>
+</html>

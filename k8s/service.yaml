@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: opspulse-service
+  labels:
+    app: opspulse
+spec:
+  type: ClusterIP
+  selector:
+    app: opspulse
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
